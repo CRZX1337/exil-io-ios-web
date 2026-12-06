@@ -79,7 +79,7 @@ struct GameView: View {
         .task {
             showJoinTimeout = false
             let offline = model.session?.isOffline ?? false
-            try? await Task.sleep(nanoseconds: offline ? 20_000_000_000 : 25_000_000_000)
+            try? await Task.sleep(nanoseconds: offline ? 30_000_000_000 : 25_000_000_000)
             if !model.gameReady && model.gameError == nil { showJoinTimeout = true }
         }
     }

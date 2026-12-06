@@ -98,8 +98,10 @@ struct GameWebView: UIViewRepresentable {
             if (swatches[SKIN]) swatches[SKIN].click();
             var over = document.getElementById('over');
             var running = document.body.classList.contains('playing');
+            watchDeath();                 // observe before pressing: the class flips inside the click
             if (!running && (!over || over.classList.contains('hidden'))) play.click();
-            watchDeath();
+            // the observer only sees changes, and the first start happened just now
+            if (document.body.classList.contains('playing')) post({ t: 'started' });
           }
           function watchDeath() {
             var seen = false, announced = false;
