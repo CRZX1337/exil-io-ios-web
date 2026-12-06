@@ -70,9 +70,9 @@ jobs:
 
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
           xcrun simctl launch "$UDID" "$BUNDLE" -exil.name ScreenshotSnake -exil.skin 4 -autoPlay
-          sleep 9
+          sleep 18
           xcrun simctl io "$UDID" screenshot shots/03-arena.png
-          sleep 22
+          sleep 18
           xcrun simctl io "$UDID" screenshot shots/04-death.png
 
           ls -l shots
