@@ -97,11 +97,11 @@ final class AppModel: ObservableObject {
     init() {
         let d = UserDefaults.standard
         playerName = d.string(forKey: Keys.name) ?? ""
-        skinID = d.object(forKey: Keys.skin) as? Int ?? 0
+        skinID = d.object(forKey: Keys.skin) == nil ? 0 : d.integer(forKey: Keys.skin)
         quality = Quality(rawValue: d.string(forKey: Keys.quality) ?? "") ?? .sharp
         renderer = RendererChoice(rawValue: d.string(forKey: Keys.renderer) ?? "") ?? .auto
-        hapticsEnabled = d.object(forKey: Keys.haptics) as? Bool ?? true
-        keepAwake = d.object(forKey: Keys.keepAwake) as? Bool ?? true
+        hapticsEnabled = d.object(forKey: Keys.haptics) == nil ? true : d.bool(forKey: Keys.haptics)
+        keepAwake = d.object(forKey: Keys.keepAwake) == nil ? true : d.bool(forKey: Keys.keepAwake)
         serverBase = d.string(forKey: Keys.base) ?? Self.defaultBase
         bestLength = d.integer(forKey: Keys.best)
         bestKills = d.integer(forKey: Keys.bestKills)

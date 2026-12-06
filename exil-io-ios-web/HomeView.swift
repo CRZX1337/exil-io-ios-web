@@ -123,8 +123,7 @@ struct HomeView: View {
                         model.skinID = skin.id
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     } label: {
-                        Circle()
-                            .fill(skin.stripes)
+                        SkinDot(skin: skin)
                             .aspectRatio(1, contentMode: .fit)
                             .overlay(
                                 Circle().stroke(Color.white.opacity(model.skinID == skin.id ? 0.95 : 0),
@@ -218,6 +217,31 @@ struct HomeView: View {
             .font(.system(size: 10, weight: .bold))
             .tracking(2)
             .foregroundStyle(Palette.dim)
+    }
+}
+
+/// A skin swatch: the diagonal two-tone stripes the web client paints.
+struct SkinDot: View {
+    let skin: Skin
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width, h = size.height
+            context.fill(Path(ellipseIn: CGRect(origin: .zero, size: size)), with: .color(skin.a))
+            let band = max(3, w * 0.22)
+            var x = -h
+            while x < w + h {
+                var stripes = Path()
+                stripes.move(to: CGPoint(x: x, y: h))
+                stripes.addLine(to: CGPoint(x: x + h, y: 0))
+                stripes.addLine(to: CGPoint(x: x + h + band, y: 0))
+                stripes.addLine(to: CGPoint(x: x + band, y: h))
+                stripes.closeSubpath()
+                context.fill(stripes, with: .color(skin.b))
+                x += band * 2
+            }
+        }
+        .clipShape(Circle())
     }
 }
 
