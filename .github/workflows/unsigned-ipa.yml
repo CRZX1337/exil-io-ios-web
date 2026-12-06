@@ -1,0 +1,94 @@
+name: Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build unsigned arm64 IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inspect toolchain
+        run: |
+          set -euo pipefail
+          XCODE="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "Selected Xcode: $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild -list -project exil-io-ios-web.xcodeproj
+
+      - name: Build (Release, arm64, unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -project exil-io-ios-web.xcodeproj \
+            -scheme exil-io-ios-web \
+            -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" \
+            -derivedDataPath build-ipa \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build-ipa/Build/Products/Release-iphoneos/exil-io-ios-web.app"
+          test -d "$APP" || { echo "app not built"; exit 1; }
+          rm -rf package && mkdir -p package/Payload
+          cp -R "$APP" package/Payload/
+          (cd package && zip -qry ../exil-io-ios-web.ipa Payload)
+          unzip -l exil-io-ios-web.ipa | head -20
+
+      - name: Gate — IPA layout, plist, architecture
+        run: |
+          set -euo pipefail
+          unzip -l exil-io-ios-web.ipa | grep -q "Payload/exil-io-ios-web.app/Info.plist"
+          unzip -l exil-io-ios-web.ipa | grep -q "Payload/exil-io-ios-web.app/exil-io-ios-web"
+          rm -rf verify && mkdir verify && unzip -q exil-io-ios-web.ipa -d verify
+          PLIST="verify/Payload/exil-io-ios-web.app/Info.plist"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST")
+          EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST")
+          SHORT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
+          echo "bundle=$BUNDLE_ID exec=$EXEC version=$SHORT ($BUILD)"
+          test "$BUNDLE_ID" = "space.crzx.exil-io-ios-web"
+          test "$EXEC" = "exil-io-ios-web"
+          lipo -info "verify/Payload/exil-io-ios-web.app/exil-io-ios-web" | tee /tmp/lipo.txt
+          grep -q arm64 /tmp/lipo.txt
+          test -f "verify/Payload/exil-io-ios-web.app/PrivacyInfo.xcprivacy"
+          codesign -dv "verify/Payload/exil-io-ios-web.app" 2>&1 | grep -qi "not signed" || \
+            echo "note: signature state above (unsigned by design)"
+          echo "IPA $(stat -c%s exil-io-ios-web.ipa) bytes"
+          sha256sum exil-io-ios-web.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exil-io-ios-web-ipa
+          path: exil-io-ios-web.ipa
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish release asset
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="ipa-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" exil-io-ios-web.ipa \
+            --title "exil-io iOS $TAG" \
+            --notes "Unsigned arm64 IPA of exil-io-ios-web. Sign it with Sideloadly, AltStore or TrollStore before installing." \
+            --latest
+          gh release view "$TAG" --json assets --jq '.assets[].url'

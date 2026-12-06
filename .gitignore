@@ -1,0 +1,10 @@
+.DS_Store
+build/
+build-sim/
+build-ipa/
+DerivedData/
+package/
+verify/
+*.ipa
+*.xcuserdatad
+xcuserdata/
