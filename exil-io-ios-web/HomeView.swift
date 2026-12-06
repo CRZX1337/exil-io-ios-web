@@ -16,6 +16,7 @@ struct HomeView: View {
                     nameBlock
                     skinsBlock
                     playButton
+                    offlineBlock
                     statsRow
                     footer
                 }
@@ -37,6 +38,9 @@ struct HomeView: View {
             if ProcessInfo.processInfo.arguments.contains("-openAbout") { showAbout = true }
             if ProcessInfo.processInfo.arguments.contains("-autoPlay") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.startGame() }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-offline") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.startOffline() }
             }
         }
     }
@@ -164,6 +168,40 @@ struct HomeView: View {
         .buttonStyle(.plain)
         .disabled(!model.online.isReady && model.online != .unknown)
         .opacity(model.online == .offline ? 0.55 : 1)
+    }
+
+    private var offlineBlock: some View {
+        VStack(spacing: 7) {
+            Button {
+                nameFocused = false
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                model.startOffline()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "wifi.slash")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.gold)
+                    Text("Play offline")
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                    Text("60 computer snakes")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.dim)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(panel, in: Capsule())
+                .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Text(model.online == .offline
+                 ? "No connection to the server — this run stays on your iPhone."
+                 : "Same game, simulated on this iPhone: no internet needed.")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.dim)
+                .multilineTextAlignment(.center)
+        }
     }
 
     private var statsRow: some View {

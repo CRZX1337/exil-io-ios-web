@@ -34,6 +34,15 @@ the settings sheet and a live arena run.
 - **Controls**: Drag (steer toward your finger) or Joystick (a stick appears under your thumb, push it to the rim to boost). Also switchable in the web menu.
 - **Server**: any exil-io server address; `https://crzx.space/exil-io/` by default.
 
+## Offline
+
+`Play offline` on the start screen runs the bundled single-file build
+(`exil-io-ios-web/offline.html`, the same game with the simulation compiled to WebAssembly) from
+the app itself: 60 computer snakes, no network, no server. The app pre-fills nickname and skin,
+starts the run, hides the links that only make sense in a browser, and still reports the end of a
+run back for haptics and the local best values. To refresh it, copy `offline.html` from
+[exil-io-web](https://github.com/CRZX1337/exil-io-web) (built by its `build.sh`) into the app folder.
+
 These are passed to the page as URL parameters, so a change applies on the next start.
 
 ## Structure

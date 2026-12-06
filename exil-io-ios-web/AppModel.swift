@@ -67,9 +67,19 @@ enum ServerState: Equatable {
     var isReady: Bool { if case .ready = self { return true }; return false }
 }
 
+enum GameKind: Equatable {
+    case online
+    case offline
+}
+
 struct GameSession: Identifiable, Equatable {
     let id = UUID()
     let url: URL
+    let kind: GameKind
+    let name: String
+    let skin: Int
+
+    var isOffline: Bool { kind == .offline }
 }
 
 @MainActor
@@ -168,7 +178,22 @@ final class AppModel: ObservableObject {
         gameReady = false
         gameError = nil
         playersInGame = 0
-        session = GameSession(url: url)
+        session = GameSession(url: url, kind: .online, name: effectiveName, skin: skinID)
+        if keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
+    }
+
+    /// The bundled offline build: the same game with the simulation running on the device,
+    /// 60 computer snakes, no network at all. It has its own start screen inside the page, so
+    /// the app only pre-fills the name and skin and presses play.
+    func startOffline() {
+        guard let url = Bundle.main.url(forResource: "offline", withExtension: "html") else {
+            gameError = "The offline game is missing from this build."
+            return
+        }
+        gameError = nil
+        playersInGame = 0
+        gameReady = true                       // no server to wait for
+        session = GameSession(url: url, kind: .offline, name: effectiveName, skin: skinID)
         if keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
     }
 

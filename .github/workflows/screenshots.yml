@@ -75,6 +75,11 @@ jobs:
           sleep 18
           xcrun simctl io "$UDID" screenshot shots/04-death.png
 
+          xcrun simctl terminate "$UDID" "$BUNDLE" || true
+          xcrun simctl launch "$UDID" "$BUNDLE" -exil.name ScreenshotSnake -exil.skin 4 -offline
+          sleep 24
+          xcrun simctl io "$UDID" screenshot shots/05-offline.png
+
           ls -l shots
           sha256sum shots/*.png
 

@@ -10,7 +10,7 @@ struct GameView: View {
             Palette.groundDeep.ignoresSafeArea()
 
             if let session = model.session {
-                GameWebView(url: session.url, model: model, reloadToken: $reloadToken)
+                GameWebView(session: session, model: model, reloadToken: $reloadToken)
                     .ignoresSafeArea()
             }
 
@@ -34,9 +34,10 @@ struct GameView: View {
                     Spacer()
 
                     if model.gameReady {
+                        let offline = model.session?.isOffline ?? false
                         HStack(spacing: 6) {
                             Circle().fill(Palette.pink).frame(width: 6, height: 6)
-                            Text(model.playersInGame == 1 ? "1 player" : "\(model.playersInGame) players")
+                            Text(offline ? "Offline" : (model.playersInGame == 1 ? "1 player" : "\(model.playersInGame) players"))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(Palette.dim)
                         }
@@ -75,6 +76,7 @@ struct GameView: View {
         .persistentSystemOverlays(.hidden)
         .task {
             showJoinTimeout = false
+            guard !(model.session?.isOffline ?? false) else { return }   // nothing to connect to
             try? await Task.sleep(nanoseconds: 25_000_000_000)
             if !model.gameReady && model.gameError == nil { showJoinTimeout = true }
         }
