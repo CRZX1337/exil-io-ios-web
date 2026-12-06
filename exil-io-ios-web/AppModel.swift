@@ -192,7 +192,7 @@ final class AppModel: ObservableObject {
         }
         gameError = nil
         playersInGame = 0
-        gameReady = true                       // no server to wait for
+        gameReady = false                      // the page reports "started" once the run is on
         session = GameSession(url: url, kind: .offline, name: effectiveName, skin: skinID)
         if keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
     }
@@ -241,6 +241,13 @@ final class AppModel: ObservableObject {
     }
 
     func bridgeFull() { gameError = "The server is full right now. Try again in a moment." }
+
+    /// The offline page reports this when its own start screen handed over to the run, so the app
+    /// knows the simulation is really on (a black WebView alone proves nothing).
+    func bridgeStarted() {
+        gameReady = true
+        gameError = nil
+    }
 
     func bridgeGPUFallback() { /* the page switched to WebGL on its own; nothing to do */ }
 

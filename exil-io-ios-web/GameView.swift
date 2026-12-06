@@ -54,8 +54,10 @@ struct GameView: View {
 
             if !model.gameReady && model.gameError == nil && showJoinTimeout {
                 StatusOverlay(
-                    title: "Still connecting…",
-                    message: "The server has not answered yet. The connection may be slow or blocked.",
+                    title: (model.session?.isOffline ?? false) ? "The offline game did not start" : "Still connecting…",
+                    message: (model.session?.isOffline ?? false)
+                        ? "This build's page did not take over. Try again, or play online."
+                        : "The server has not answered yet. The connection may be slow or blocked.",
                     primary: ("Try again", { retry() }),
                     secondary: ("Home", { model.endGame() })
                 )
@@ -76,8 +78,8 @@ struct GameView: View {
         .persistentSystemOverlays(.hidden)
         .task {
             showJoinTimeout = false
-            guard !(model.session?.isOffline ?? false) else { return }   // nothing to connect to
-            try? await Task.sleep(nanoseconds: 25_000_000_000)
+            let offline = model.session?.isOffline ?? false
+            try? await Task.sleep(nanoseconds: offline ? 20_000_000_000 : 25_000_000_000)
             if !model.gameReady && model.gameError == nil { showJoinTimeout = true }
         }
     }

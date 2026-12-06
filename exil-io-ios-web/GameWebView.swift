@@ -102,8 +102,11 @@ struct GameWebView: UIViewRepresentable {
             watchDeath();
           }
           function watchDeath() {
-            var seen = false;
+            var seen = false, announced = false;
             new MutationObserver(function () {
+              if (!announced && document.body.classList.contains('playing')) {
+                announced = true; post({ t: 'started' });
+              }
               var over = document.getElementById('over');
               if (!over) return;
               if (!over.classList.contains('hidden') && !seen) {
@@ -153,6 +156,8 @@ struct GameWebView: UIViewRepresentable {
                 model.bridgeFull()
             case "gpu-fallback":
                 model.bridgeGPUFallback()
+            case "started":
+                model.bridgeStarted()
             default:
                 break
             }
