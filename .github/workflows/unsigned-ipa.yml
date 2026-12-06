@@ -91,4 +91,9 @@ jobs:
             --title "exil-io iOS $TAG" \
             --notes "Unsigned arm64 IPA of exil-io-ios-web. Sign it with Sideloadly, AltStore or TrollStore before installing." \
             --latest
-          gh release view "$TAG" --json assets --jq '.assets[].url'
+          # the API can lag a second behind the create call: retry instead of failing the job
+          for i in 1 2 3 4 5; do
+            if gh release view "$TAG" --json assets --jq '.assets[].url'; then exit 0; fi
+            sleep 2
+          done
+          echo "release $TAG not visible yet"; exit 1
