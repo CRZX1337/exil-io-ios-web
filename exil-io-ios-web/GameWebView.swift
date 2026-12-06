@@ -79,10 +79,19 @@ struct GameWebView: UIViewRepresentable {
           (document.head || document.documentElement).appendChild(style);
           post({ t: 'ready' });
 
+          // The page shows its own WebGPU troubleshooting card when the adapter is missing
+          // (the simulator has no GPU). An app has nobody to read it: take the WebGL button.
+          var gpuFixed = false;
+          new MutationObserver(function () {
+            if (gpuFixed) return;
+            var gl = document.querySelector('[data-a="gl"]');
+            if (gl) { gpuFixed = true; gl.click(); }
+          }).observe(document.body, { childList: true, subtree: true });
+
           var tries = 0;
           function boot() {
             var play = document.getElementById('play');
-            if (!play || !play.onclick) { if (++tries < 150) return setTimeout(boot, 100); return; }
+            if (!play || !play.onclick) { if (++tries < 300) return setTimeout(boot, 100); return; }
             var input = document.getElementById('name');
             if (input) input.value = NAME;
             var swatches = document.querySelectorAll('#skins .skin');
