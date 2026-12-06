@@ -31,6 +31,7 @@ the settings sheet and a live arena run.
 
 - **Renderer**: Auto (WebGPU, falls back to WebGL), WebGPU or WebGL.
 - **Quality**: Sharp, Balanced, Fast — resolution scale of the arena.
+- **Controls**: Drag (steer toward your finger) or Joystick (a stick appears under your thumb, push it to the rim to boost). Also switchable in the web menu.
 - **Server**: any exil-io server address; `https://crzx.space/exil-io/` by default.
 
 These are passed to the page as URL parameters, so a change applies on the next start.

@@ -28,6 +28,15 @@ struct SettingsView: View {
                     }
 
                     group("GAME") {
+                        label("Controls")
+                        Picker("Controls", selection: $model.controls) {
+                            ForEach(ControlsChoice.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        hint(model.controls.note)
+
+                        Divider().overlay(Palette.line).padding(.vertical, 4)
+
                         Toggle(isOn: $model.hapticsEnabled) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Haptics").font(.system(size: 15, weight: .semibold))

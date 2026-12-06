@@ -21,6 +21,23 @@ enum Quality: String, CaseIterable, Identifiable {
     }
 }
 
+enum ControlsChoice: String, CaseIterable, Identifiable {
+    case drag, stick
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .drag: return "Drag"
+        case .stick: return "Joystick"
+        }
+    }
+    var note: String {
+        switch self {
+        case .drag: return "Steer toward your finger — the snake follows it around the screen."
+        case .stick: return "A joystick appears under your thumb; push it to the rim to boost."
+        }
+    }
+}
+
 enum RendererChoice: String, CaseIterable, Identifiable {
     case auto, webgpu, webgl
     var id: String { rawValue }
@@ -62,6 +79,7 @@ final class AppModel: ObservableObject {
         static let skin = "exil.skin"
         static let quality = "exil.quality"
         static let renderer = "exil.renderer"
+        static let controls = "exil.controls"
         static let haptics = "exil.haptics"
         static let keepAwake = "exil.keepAwake"
         static let base = "exil.serverBase"
@@ -78,6 +96,7 @@ final class AppModel: ObservableObject {
     @Published var skinID: Int { didSet { defaults.set(skinID, forKey: Keys.skin) } }
     @Published var quality: Quality { didSet { defaults.set(quality.rawValue, forKey: Keys.quality) } }
     @Published var renderer: RendererChoice { didSet { defaults.set(renderer.rawValue, forKey: Keys.renderer) } }
+    @Published var controls: ControlsChoice { didSet { defaults.set(controls.rawValue, forKey: Keys.controls) } }
     @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) } }
     @Published var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: Keys.keepAwake) } }
     @Published var serverBase: String { didSet { defaults.set(serverBase, forKey: Keys.base); online = .unknown } }
@@ -100,6 +119,7 @@ final class AppModel: ObservableObject {
         skinID = d.object(forKey: Keys.skin) == nil ? 0 : d.integer(forKey: Keys.skin)
         quality = Quality(rawValue: d.string(forKey: Keys.quality) ?? "") ?? .sharp
         renderer = RendererChoice(rawValue: d.string(forKey: Keys.renderer) ?? "") ?? .auto
+        controls = ControlsChoice(rawValue: d.string(forKey: Keys.controls) ?? "") ?? .drag
         hapticsEnabled = d.object(forKey: Keys.haptics) == nil ? true : d.bool(forKey: Keys.haptics)
         keepAwake = d.object(forKey: Keys.keepAwake) == nil ? true : d.bool(forKey: Keys.keepAwake)
         serverBase = d.string(forKey: Keys.base) ?? Self.defaultBase
@@ -173,6 +193,7 @@ final class AppModel: ObservableObject {
         if renderer != .auto {
             items.append(URLQueryItem(name: "renderer", value: renderer.rawValue))
         }
+        items.append(URLQueryItem(name: "control", value: controls.rawValue))
         comps.queryItems = items
         return comps.url
     }
