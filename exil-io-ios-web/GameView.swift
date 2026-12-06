@@ -75,7 +75,7 @@ struct GameView: View {
         .persistentSystemOverlays(.hidden)
         .task {
             showJoinTimeout = false
-            try? await Task.sleep(nanoseconds: 14_000_000_000)
+            try? await Task.sleep(nanoseconds: 25_000_000_000)
             if !model.gameReady && model.gameError == nil { showJoinTimeout = true }
         }
     }
