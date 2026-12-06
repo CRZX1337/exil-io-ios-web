@@ -31,8 +31,7 @@ struct GameView: View {
                     }
                     .accessibilityLabel("Back to the start screen")
 
-                    Spacer()
-
+                    // next to Home, not on the right: the page's leaderboard lives there
                     if model.gameReady {
                         let offline = model.session?.isOffline ?? false
                         HStack(spacing: 6) {
@@ -45,6 +44,8 @@ struct GameView: View {
                         .padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
                     }
+
+                    Spacer()
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
