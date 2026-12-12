@@ -35,6 +35,14 @@ struct SettingsView: View {
                         .pickerStyle(.segmented)
                         hint(model.controls.note)
 
+                        Toggle("Smooth steering", isOn: $model.smoothing)
+                            .tint(Palette.pink)
+                        hint(model.smoothing ? "Softens small movements. Sharp turns stay instant." : "Follow every movement directly.")
+                        if model.controls == .stick {
+                            Toggle("Boost at the rim", isOn: $model.rimBoost)
+                                .tint(Palette.pink)
+                        }
+
                         Divider().overlay(Palette.line).padding(.vertical, 4)
 
                         Toggle(isOn: $model.hapticsEnabled) {

@@ -33,7 +33,7 @@ enum ControlsChoice: String, CaseIterable, Identifiable {
     var note: String {
         switch self {
         case .drag: return "Steer toward your finger — the snake follows it around the screen."
-        case .stick: return "A joystick appears under your thumb; push it to the rim to boost."
+        case .stick: return "Move your thumb to steer. Hold a second finger to boost."
         }
     }
 }
@@ -90,6 +90,8 @@ final class AppModel: ObservableObject {
         static let quality = "exil.quality"
         static let renderer = "exil.renderer"
         static let controls = "exil.controls"
+        static let smoothing = "exil.smoothing"
+        static let rimBoost = "exil.rimBoost"
         static let haptics = "exil.haptics"
         static let keepAwake = "exil.keepAwake"
         static let base = "exil.serverBase"
@@ -106,6 +108,8 @@ final class AppModel: ObservableObject {
     @Published var skinID: Int { didSet { defaults.set(skinID, forKey: Keys.skin) } }
     @Published var quality: Quality { didSet { defaults.set(quality.rawValue, forKey: Keys.quality) } }
     @Published var renderer: RendererChoice { didSet { defaults.set(renderer.rawValue, forKey: Keys.renderer) } }
+    @Published var smoothing: Bool { didSet { defaults.set(smoothing, forKey: Keys.smoothing) } }
+    @Published var rimBoost: Bool { didSet { defaults.set(rimBoost, forKey: Keys.rimBoost) } }
     @Published var controls: ControlsChoice { didSet { defaults.set(controls.rawValue, forKey: Keys.controls) } }
     @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) } }
     @Published var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: Keys.keepAwake) } }
@@ -127,8 +131,10 @@ final class AppModel: ObservableObject {
         let d = UserDefaults.standard
         playerName = d.string(forKey: Keys.name) ?? ""
         skinID = d.object(forKey: Keys.skin) == nil ? 0 : d.integer(forKey: Keys.skin)
-        quality = Quality(rawValue: d.string(forKey: Keys.quality) ?? "") ?? .sharp
+        quality = Quality(rawValue: d.string(forKey: Keys.quality) ?? "") ?? .balanced
         renderer = RendererChoice(rawValue: d.string(forKey: Keys.renderer) ?? "") ?? .auto
+        smoothing = d.object(forKey: Keys.smoothing) as? Bool ?? true
+        rimBoost = d.object(forKey: Keys.rimBoost) as? Bool ?? true
         controls = ControlsChoice(rawValue: d.string(forKey: Keys.controls) ?? "") ?? .drag
         hapticsEnabled = d.object(forKey: Keys.haptics) == nil ? true : d.bool(forKey: Keys.haptics)
         keepAwake = d.object(forKey: Keys.keepAwake) == nil ? true : d.bool(forKey: Keys.keepAwake)
@@ -183,8 +189,7 @@ final class AppModel: ObservableObject {
     }
 
     /// The bundled offline build: the same game with the simulation running on the device,
-    /// 60 computer snakes, no network at all. It has its own start screen inside the page, so
-    /// the app only pre-fills the name and skin and presses play.
+    /// 60 computer snakes, no network. Settings are injected before the page loads.
     func startOffline() {
         guard let url = Bundle.main.url(forResource: "offline", withExtension: "html") else {
             gameError = "The offline game is missing from this build."
@@ -204,22 +209,23 @@ final class AppModel: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
+    var gameSettings: [String: String] {
+        ["quality": quality.rawValue, "renderer": renderer.rawValue, "control": controls.rawValue,
+         "response": smoothing ? "smooth" : "direct", "rim": rimBoost ? "1" : "0"]
+    }
+
     func gameURL() -> URL? {
         var base = serverBase.trimmingCharacters(in: .whitespacesAndNewlines)
         if base.isEmpty { base = Self.defaultBase }
         guard var comps = URLComponents(string: base), comps.scheme != nil, comps.host != nil else { return nil }
-        var items = comps.queryItems ?? []
-        items.append(contentsOf: [
-            URLQueryItem(name: "app", value: "1"),
-            URLQueryItem(name: "name", value: effectiveName),
-            URLQueryItem(name: "skin", value: String(skinID)),
-            URLQueryItem(name: "quality", value: quality.rawValue),
-        ])
-        if renderer != .auto {
-            items.append(URLQueryItem(name: "renderer", value: renderer.rawValue))
-        }
-        items.append(URLQueryItem(name: "control", value: controls.rawValue))
-        comps.queryItems = items
+        var settings = gameSettings
+        settings["name"] = effectiveName
+        settings["skin"] = String(skinID)
+        settings["app"] = "1"
+        settings["home"] = "1"
+        let existing = (comps.queryItems ?? []).filter { settings[$0.name] == nil }
+        comps.queryItems = existing + settings.keys.sorted().map { URLQueryItem(name: $0, value: settings[$0]) }
+        comps.percentEncodedQuery = comps.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return comps.url
     }
 
@@ -259,7 +265,7 @@ final class AppModel: ObservableObject {
         defaults.set(bestKills, forKey: Keys.bestKills)
         defaults.set(games, forKey: Keys.games)
         if hapticsEnabled {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         }
     }
 

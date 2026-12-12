@@ -25,7 +25,7 @@ struct GameView: View {
                         }
                         .foregroundStyle(Palette.text)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
+                        .frame(minHeight: 44)
                         .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
                     }
@@ -43,6 +43,7 @@ struct GameView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
+                        .allowsHitTesting(false)
                     }
 
                     Spacer()
@@ -77,15 +78,18 @@ struct GameView: View {
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .task {
+        .task(id: reloadToken) {
             showJoinTimeout = false
             let offline = model.session?.isOffline ?? false
-            try? await Task.sleep(nanoseconds: offline ? 30_000_000_000 : 25_000_000_000)
+            do { try await Task.sleep(for: .seconds(offline ? 30 : 25)) }
+            catch { return }
+            guard !Task.isCancelled else { return }
             if !model.gameReady && model.gameError == nil { showJoinTimeout = true }
         }
     }
 
     private func retry() {
+        model.gameReady = false
         model.gameError = nil
         showJoinTimeout = false
         reloadToken += 1

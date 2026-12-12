@@ -11,7 +11,7 @@ snakes, no browser chrome.
 | --- | --- |
 | Start screen, nickname, skin picker, settings, best values, haptics | SwiftUI (`ExilApp`, `HomeView`, `SettingsView`, `AppModel`) |
 | Arena, HUD, leaderboard, chat, death screen | The web game in `WKWebView` (`GameWebView`), loaded with `?app=1` |
-| Bridge | The page posts `ready`, `hello`, `net`, `death`, `full`, `gpu-fallback` to `window.webkit.messageHandlers.exil` |
+| Bridge | The page posts `ready`, `hello`, `net`, `started`, `death`, `home`, `full`, `gpu-fallback` to `window.webkit.messageHandlers.exil` |
 
 The `?app=1` mode lives in [exil-io-web](https://github.com/CRZX1337/exil-io-web): it hides the web
 start card, joins automatically with the nickname and skin from the URL, and reports the run's end
@@ -31,7 +31,7 @@ the settings sheet and a live arena run.
 
 - **Renderer**: Auto (WebGPU, falls back to WebGL), WebGPU or WebGL.
 - **Quality**: Sharp, Balanced, Fast — resolution scale of the arena.
-- **Controls**: Drag (steer toward your finger) or Joystick (a stick appears under your thumb, push it to the rim to boost). Also switchable in the web menu.
+- **Controls**: Drag (steer toward your finger) or Joystick (a stick appears under your thumb, push it to the rim to boost). Hold a second finger for boost in either mode. Smooth steering filters small movements, and rim boost can be switched off.
 - **Server**: any exil-io server address; `https://crzx.space/exil-io/` by default.
 
 ## Offline
@@ -43,7 +43,7 @@ starts the run, hides the links that only make sense in a browser, and still rep
 run back for haptics and the local best values. To refresh it, copy `offline.html` from
 [exil-io-web](https://github.com/CRZX1337/exil-io-web) (built by its `build.sh`) into the app folder.
 
-These are passed to the page as URL parameters, so a change applies on the next start.
+Settings apply on the next start. Online sessions use URL parameters. Offline sessions receive `window.exilOffline` at document start, before game initialization, without relying on file URL storage.
 
 ## Structure
 
