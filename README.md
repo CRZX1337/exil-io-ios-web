@@ -47,11 +47,12 @@ Settings apply on the next start. Online sessions use URL parameters. Offline se
 
 ## Admin
 
-Settings → About → seven taps on the version line asks for the server's admin password. The
-app hands the typed text to the page once (`window.__exilAdmin.unlock`), the page sends only
-its sha256 to the server and the panel opens in the arena. Nothing is stored, no password is
-in the app or in this repository. The page side is documented in the web repository
-(`exil-io-web/README.md`, section Admin).
+Inside a running game: seven taps on the player count next to Home, or three fingers on the
+arena. That asks for the server's admin password; the app hands the typed text to the page
+once (`window.__exilAdmin.unlock`), the page sends only its sha256 to the server and the
+panel opens over the arena. After that a small gear on the left edge reopens it. Nothing is
+stored, no password is in the app or in this repository. The page side is documented in the
+web repository (`exil-io-web/README.md`, section Admin).
 
 ## Structure
 

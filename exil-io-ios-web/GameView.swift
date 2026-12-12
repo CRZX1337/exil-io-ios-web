@@ -4,6 +4,8 @@ struct GameView: View {
     @EnvironmentObject private var model: AppModel
     @State private var reloadToken = 0
     @State private var showJoinTimeout = false
+    @State private var adminTaps = 0
+    @State private var showAdmin = false
 
     var body: some View {
         ZStack {
@@ -43,7 +45,11 @@ struct GameView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
-                        .allowsHitTesting(false)
+                        .contentShape(Capsule())
+                        .onTapGesture { // seven taps: the server's admin password, then the panel opens in the arena
+                            adminTaps += 1
+                            if adminTaps >= 7 { adminTaps = 0; showAdmin = true }
+                        }
                     }
 
                     Spacer()
@@ -53,6 +59,7 @@ struct GameView: View {
 
                 Spacer()
             }
+            .sheet(isPresented: $showAdmin) { AdminLoginView() }
             .alert("Admin", isPresented: Binding(get: { model.adminNote != nil },
                                                  set: { if !$0 { model.adminNote = nil } })) {
                 Button("OK", role: .cancel) { model.adminNote = nil }

@@ -149,10 +149,7 @@ struct SettingsView: View {
 }
 
 struct AboutView: View {
-    @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var taps = 0
-    @State private var showAdmin = false
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -173,11 +170,6 @@ struct AboutView: View {
                         Text("Version \(version)")
                             .font(.system(size: 12.5))
                             .foregroundStyle(Palette.dim)
-                            .contentShape(Rectangle())
-                            .onTapGesture { // seven taps: the admin password prompt
-                                taps += 1
-                                if taps >= 7 { taps = 0; showAdmin = true }
-                            }
                     }
                     .padding(.top, 10)
 
@@ -225,7 +217,6 @@ struct AboutView: View {
             .background(ArenaBackground())
             .navigationTitle("About")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $showAdmin) { AdminLoginView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
