@@ -58,6 +58,19 @@ struct GameWebView: UIViewRepresentable {
             context.coordinator.loadedToken = reloadToken
             load(session, in: web)
         }
+        // a password from the native admin prompt: the page does the hashing and the auth
+        if let req = model.adminRequest, req.id != context.coordinator.lastAdmin {
+            context.coordinator.lastAdmin = req.id
+            if let data = try? JSONEncoder().encode(req.password), let js = String(data: data, encoding: .utf8) {
+                web.evaluateJavaScript("(window.__exilAdmin && window.__exilAdmin.unlock(\(js)), !!window.__exilAdmin)") { ok, _ in
+                    if !(ok as? Bool ?? false) {
+                        DispatchQueue.main.async {
+                            model.adminNote = "Admin works in the online arena. The offline game has no server to administer."
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func load(_ session: GameSession, in web: WKWebView) {
@@ -78,6 +91,7 @@ struct GameWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         private let model: AppModel
         var loadedToken = 0
+        var lastAdmin: UUID?
 
         init(model: AppModel) {
             self.model = model

@@ -53,6 +53,10 @@ struct GameView: View {
 
                 Spacer()
             }
+            .alert("Admin", isPresented: Binding(get: { model.adminNote != nil },
+                                                 set: { if !$0 { model.adminNote = nil } })) {
+                Button("OK", role: .cancel) { model.adminNote = nil }
+            } message: { Text(model.adminNote ?? "") }
 
             if !model.gameReady && model.gameError == nil && showJoinTimeout {
                 StatusOverlay(

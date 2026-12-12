@@ -149,7 +149,10 @@ struct SettingsView: View {
 }
 
 struct AboutView: View {
+    @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var taps = 0
+    @State private var showAdmin = false
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -170,6 +173,11 @@ struct AboutView: View {
                         Text("Version \(version)")
                             .font(.system(size: 12.5))
                             .foregroundStyle(Palette.dim)
+                            .contentShape(Rectangle())
+                            .onTapGesture { // seven taps: the admin password prompt
+                                taps += 1
+                                if taps >= 7 { taps = 0; showAdmin = true }
+                            }
                     }
                     .padding(.top, 10)
 
@@ -217,6 +225,7 @@ struct AboutView: View {
             .background(ArenaBackground())
             .navigationTitle("About")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showAdmin) { AdminLoginView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
@@ -224,6 +233,52 @@ struct AboutView: View {
                         .foregroundStyle(Palette.orange)
                 }
             }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+/// Seven taps on the version line open this: the password goes straight to the page, which
+/// sends its hash to the server. Wrong passwords are answered by the server, not here.
+struct AdminLoginView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("The admin panel opens inside the game.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.dim)
+                SecureField("Server password", text: $password)
+                    .textContentType(.password)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .font(.system(size: 16))
+                    .padding(14)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Button {
+                    let pw = password
+                    password = ""
+                    model.adminRequest = AppModel.AdminRequest(password: pw)
+                    dismiss()
+                } label: {
+                    Text("Unlock")
+                        .font(.system(size: 16, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Palette.ember, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(.black)
+                }
+                .disabled(password.isEmpty)
+                Spacer()
+            }
+            .padding(20)
+            .background(ArenaBackground())
+            .navigationTitle("Admin")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
         }
         .preferredColorScheme(.dark)
     }

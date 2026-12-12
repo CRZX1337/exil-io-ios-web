@@ -123,6 +123,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var session: GameSession?
 
     // live state of the running game, fed by the page over the bridge
+    /// A password typed in the native admin prompt, handed to the page once. The page sends
+    /// it (as its sha256) to the server; the app never stores it.
+    struct AdminRequest: Equatable { let id = UUID(); let password: String }
+    @Published var adminRequest: AdminRequest? = nil
+    @Published var adminNote: String? = nil   // the page could not open the panel (offline game)
+
     @Published var gameReady = false
     @Published var gameError: String?
     @Published var playersInGame = 0

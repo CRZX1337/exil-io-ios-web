@@ -45,6 +45,14 @@ run back for haptics and the local best values. To refresh it, copy `offline.htm
 
 Settings apply on the next start. Online sessions use URL parameters. Offline sessions receive `window.exilOffline` at document start, before game initialization, without relying on file URL storage.
 
+## Admin
+
+Settings → About → seven taps on the version line asks for the server's admin password. The
+app hands the typed text to the page once (`window.__exilAdmin.unlock`), the page sends only
+its sha256 to the server and the panel opens in the arena. Nothing is stored, no password is
+in the app or in this repository. The page side is documented in the web repository
+(`exil-io-web/README.md`, section Admin).
+
 ## Structure
 
 ```
