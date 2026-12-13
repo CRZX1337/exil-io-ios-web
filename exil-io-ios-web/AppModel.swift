@@ -82,6 +82,33 @@ struct GameSession: Identifiable, Equatable {
     var isOffline: Bool { kind == .offline }
 }
 
+/// The small career summary the native Home shows in the run summary row.
+struct CareerSummary: Equatable {
+    var level: Int
+    var rank: String
+    var xp: Int
+    var xpInto: Int
+    var xpToNext: Int
+    var pending: Int
+
+    static let empty = CareerSummary(level: 1, rank: "Drifter", xp: 0, xpInto: 0, xpToNext: 100, pending: 0)
+
+    var isMax: Bool { xpToNext <= 0 }
+    var progress: Double { isMax ? 1 : max(0, min(1, Double(xpInto) / Double(max(1, xpToNext)))) }
+    var barText: String { isMax ? "MAX" : "\(xpInto.formatted()) / \(xpToNext.formatted()) XP" }
+}
+
+private struct CareerResponse: Decodable {
+    let xp: Int
+    let level: Int
+    let rank: String
+    let xpInto: Int?
+    let xpToNext: Int?
+    let pending: Int?
+}
+
+private struct CareerEnvelope: Decodable { let career: CareerResponse }
+
 @MainActor
 final class AppModel: ObservableObject {
     private enum Keys {
@@ -99,6 +126,8 @@ final class AppModel: ObservableObject {
         static let best = "exil.best.app"
         static let bestKills = "exil.bestKills.app"
         static let games = "exil.games.app"
+        static let careerUuid = "exil.careerUuid.app"
+        static let careerSettings = "exil.careerSettings.app"
     }
 
     static let defaultBase = "https://crzx.space/exil-io/"
@@ -112,10 +141,16 @@ final class AppModel: ObservableObject {
     @Published var smoothing: Bool { didSet { defaults.set(smoothing, forKey: Keys.smoothing) } }
     @Published var rimBoost: Bool { didSet { defaults.set(rimBoost, forKey: Keys.rimBoost) } }
     @Published var controls: ControlsChoice { didSet { defaults.set(controls.rawValue, forKey: Keys.controls) } }
-    @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) } }
+    @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics); updateCareerHaptics(hapticsEnabled) } }
     @Published var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: Keys.keepAwake) } }
     @Published var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Keys.sound) } }
     @Published var serverBase: String { didSet { defaults.set(serverBase, forKey: Keys.base); online = .unknown } }
+
+    /// Stable for this install; only an import from another device changes it.
+    @Published private(set) var careerUuid: String
+    /// JSON string shared with both web pages: shake/flash/hitstop/slowmo/haptics/effects/ui/reduceMotion.
+    @Published var careerSettings: String { didSet { defaults.set(careerSettings, forKey: Keys.careerSettings) } }
+    @Published private(set) var career = CareerSummary.empty
 
     @Published private(set) var bestLength: Int
     @Published private(set) var bestKills: Int
@@ -148,6 +183,19 @@ final class AppModel: ObservableObject {
         keepAwake = d.object(forKey: Keys.keepAwake) == nil ? true : d.bool(forKey: Keys.keepAwake)
         soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
         serverBase = d.string(forKey: Keys.base) ?? Self.defaultBase
+        let storedUuid = (d.string(forKey: Keys.careerUuid) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let uuid = UUID(uuidString: storedUuid) != nil ? storedUuid.lowercased() : UUID().uuidString.lowercased()
+        careerUuid = uuid
+        d.set(uuid, forKey: Keys.careerUuid)
+        var feedback = Self.feedbackDefaults
+        if let raw = d.string(forKey: Keys.careerSettings),
+           let data = raw.data(using: .utf8),
+           let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            feedback.merge(saved) { _, new in new }
+        }
+        feedback["haptics"] = hapticsEnabled
+        careerSettings = Self.feedbackJSON(feedback)
+        d.set(careerSettings, forKey: Keys.careerSettings)
         bestLength = d.integer(forKey: Keys.best)
         bestKills = d.integer(forKey: Keys.bestKills)
         games = d.integer(forKey: Keys.games)
@@ -186,6 +234,43 @@ final class AppModel: ObservableObject {
         return b + "status"
     }
 
+    var careerApi: String { serverBase }
+
+    /// Loads the same career the web pages use. On a new install this creates it at level 1.
+    func refreshCareer() async {
+        guard let url = URL(string: Self.careerLoadURL(for: serverBase)) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 6
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["uuid": careerUuid, "create": true])
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
+            let decoder = JSONDecoder()
+            let c: CareerResponse
+            if let direct = try? decoder.decode(CareerResponse.self, from: data) {
+                c = direct
+            } else {
+                c = try decoder.decode(CareerEnvelope.self, from: data).career
+            }
+            career = CareerSummary(level: c.level, rank: c.rank, xp: c.xp,
+                                   xpInto: c.xpInto ?? 0,
+                                   xpToNext: c.xpToNext ?? (c.level >= 50 ? 0 : 100),
+                                   pending: c.pending ?? career.pending)
+        } catch {
+            // The Home keeps the last known summary; the game page still syncs offline.
+        }
+    }
+
+    private static func careerLoadURL(for base: String) -> String {
+        var b = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        if b.isEmpty { b = defaultBase }
+        if !b.hasSuffix("/") { b += "/" }
+        return b + "api/career/load"
+    }
+
     // MARK: - session
 
     func startGame() {
@@ -221,7 +306,8 @@ final class AppModel: ObservableObject {
     var gameSettings: [String: String] {
         ["quality": quality.rawValue, "renderer": renderer.rawValue, "control": controls.rawValue,
          "response": smoothing ? "smooth" : "direct", "rim": rimBoost ? "1" : "0",
-         "sound": soundEnabled ? "1" : "0"]
+         "sound": soundEnabled ? "1" : "0",
+         "careerUuid": careerUuid, "careerApi": careerApi, "careerSettings": careerSettings]
     }
 
     func gameURL() -> URL? {
@@ -274,9 +360,81 @@ final class AppModel: ObservableObject {
         defaults.set(bestLength, forKey: Keys.best)
         defaults.set(bestKills, forKey: Keys.bestKills)
         defaults.set(games, forKey: Keys.games)
-        if hapticsEnabled {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    func bridgeCareer(_ body: [String: Any]) {
+        let level = intValue(body["level"]) ?? career.level
+        let rank = body["rank"] as? String ?? career.rank
+        let xp = intValue(body["xp"]) ?? career.xp
+        let into = intValue(body["xpInto"]) ?? career.xpInto
+        let next = intValue(body["xpToNext"]) ?? career.xpToNext
+        let pending = intValue(body["pending"]) ?? 0
+        career = CareerSummary(level: level, rank: rank, xp: xp, xpInto: into, xpToNext: next, pending: pending)
+    }
+
+    func bridgeCareerUUID(_ raw: String) {
+        let uuid = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard UUID(uuidString: uuid) != nil, uuid != careerUuid else { return }
+        careerUuid = uuid
+        defaults.set(uuid, forKey: Keys.careerUuid)
+        career = .empty
+        Task { await refreshCareer() }
+    }
+
+    func bridgeCareerSettings(_ values: [String: Any]) {
+        var feedback = Self.feedbackDict(careerSettings)
+        for key in ["shake", "flash", "hitstop", "slowmo", "effects", "ui", "reduceMotion"] {
+            if let value = values[key] { feedback[key] = value }
         }
+        if let haptics = values["haptics"] as? Bool { hapticsEnabled = haptics }
+        feedback["haptics"] = hapticsEnabled
+        careerSettings = Self.feedbackJSON(feedback)
+    }
+
+    func bridgeHaptic(_ kind: String) {
+        guard hapticsEnabled else { return }
+        let style: UIImpactFeedbackGenerator.FeedbackStyle
+        switch kind {
+        case "death": style = .soft
+        case "level": style = .medium
+        case "ui": style = .light
+        default: style = .medium
+        }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+
+    private func intValue(_ value: Any?) -> Int? {
+        if let n = value as? Int { return n }
+        if let n = value as? NSNumber { return n.intValue }
+        if let s = value as? String { return Int(s) }
+        return nil
+    }
+
+    private func updateCareerHaptics(_ on: Bool) {
+        var feedback = Self.feedbackDict(careerSettings)
+        guard (feedback["haptics"] as? Bool) != on else { return }
+        feedback["haptics"] = on
+        careerSettings = Self.feedbackJSON(feedback)
+    }
+
+    private static let feedbackDefaults: [String: Any] = [
+        "shake": true, "flash": true, "hitstop": true, "slowmo": true,
+        "haptics": true, "effects": 1.0, "ui": 1.0, "reduceMotion": false,
+    ]
+
+    private static func feedbackDict(_ raw: String) -> [String: Any] {
+        var values = feedbackDefaults
+        if let data = raw.data(using: .utf8),
+           let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            values.merge(saved) { _, new in new }
+        }
+        return values
+    }
+
+    private static func feedbackJSON(_ values: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: values, options: [.sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else { return "{}" }
+        return text
     }
 
     func bridgeError(_ message: String) { gameError = message }

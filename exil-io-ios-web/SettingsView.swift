@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
+import WebKit
 
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var showResetConfirm = false
+    @State private var showCareerSettings = false
 
     var body: some View {
         NavigationStack {
@@ -48,7 +51,7 @@ struct SettingsView: View {
                         Toggle(isOn: $model.hapticsEnabled) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Haptics").font(.system(size: 15, weight: .semibold))
-                                Text("A tap when a run ends").font(.system(size: 12.5)).foregroundStyle(Palette.dim)
+                                Text("Taps for kills, levels and the end of a run").font(.system(size: 12.5)).foregroundStyle(Palette.dim)
                             }
                         }
                         .tint(Palette.pink)
@@ -74,6 +77,28 @@ struct SettingsView: View {
                         .tint(Palette.pink)
                     }
 
+                    group("CAREER") {
+                        Button { showCareerSettings = true } label: {
+                            HStack(alignment: .center, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Career & feedback")
+                                        .font(.system(size: 15, weight: .semibold))
+                                    Text("Level \(model.career.level) · \(model.career.rank) · effects, haptics and your career code")
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(Palette.dim)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(Palette.dim)
+                            }
+                            .foregroundStyle(Palette.text)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     group("SERVER") {
                         label("Game server")
                         TextField(AppModel.defaultBase, text: $model.serverBase)
@@ -93,7 +118,7 @@ struct SettingsView: View {
                                     .foregroundStyle(Palette.orange)
                             }
                             Spacer()
-                            Button("Check") { Task { await model.refreshStatus() } }
+                            Button("Check") { Task { await model.refreshStatus(); await model.refreshCareer() } }
                                 .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(Palette.dim)
                         }
@@ -130,6 +155,7 @@ struct SettingsView: View {
                 Button("Reset", role: .destructive) { model.resetStats() }
                 Button("Cancel", role: .cancel) {}
             }
+            .sheet(isPresented: $showCareerSettings) { CareerSettingsView(model: model) }
         }
         .preferredColorScheme(.dark)
     }
@@ -282,5 +308,122 @@ struct AdminLoginView: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+/// The only new surface: the shared web settings page in a sheet. Every feedback switch
+/// stays in the web page; this wrapper injects the career fields and forwards the bridge.
+struct CareerSettingsView: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            CareerSettingsWebView(model: model)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle("Career & feedback")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { dismiss() }
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(Palette.orange)
+                    }
+                }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct CareerSettingsWebView: UIViewRepresentable {
+    let model: AppModel
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
+        config.userContentController.add(context.coordinator, name: "exil")
+
+        let css = """
+        (function(){const s=document.createElement('style');
+        s.textContent='*{-webkit-touch-callout:none!important}';document.documentElement.appendChild(s);})();
+        """
+        config.userContentController.addUserScript(
+            WKUserScript(source: css, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
+        var settings = model.gameSettings
+        settings["name"] = model.effectiveName
+        settings["skin"] = String(model.skinID)
+        settings["app"] = "1"
+        settings["settings"] = "1"
+        if let data = try? JSONEncoder().encode(settings) {
+            let source = "window.exilOffline = " + String(decoding: data, as: UTF8.self) + ";"
+            config.userContentController.addUserScript(
+                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
+        web.isMultipleTouchEnabled = true
+        web.scrollView.isScrollEnabled = true
+        web.scrollView.bounces = true
+        web.scrollView.contentInsetAdjustmentBehavior = .automatic
+        web.scrollView.delaysContentTouches = false
+        web.allowsBackForwardNavigationGestures = false
+        web.isOpaque = true
+        web.backgroundColor = UIColor(red: 0.04, green: 0.024, blue: 0.071, alpha: 1)
+        if let url = Bundle.main.url(forResource: "offline", withExtension: "html") {
+            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            web.loadHTMLString("<html><body style='background:#0A0612;color:#F2EDF6;font:16px -apple-system;padding:32px'>The offline page is missing from this build.</body></html>", baseURL: nil)
+        }
+        return web
+    }
+
+    func updateUIView(_ web: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "exil")
+        web.navigationDelegate = nil
+        web.stopLoading()
+    }
+
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+        private let model: AppModel
+        init(model: AppModel) { self.model = model }
+
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, message.name == "exil",
+                  let body = message.body as? [String: Any],
+                  let type = body["t"] as? String
+            else { return }
+            switch type {
+            case "career": model.bridgeCareer(body)
+            case "career-uuid":
+                if let uuid = body["uuid"] as? String { model.bridgeCareerUUID(uuid) }
+            case "career-settings":
+                if let settings = body["settings"] as? [String: Any] { model.bridgeCareerSettings(settings) }
+            case "haptic":
+                model.bridgeHaptic(body["kind"] as? String ?? "ui")
+            default: break
+            }
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = navigationAction.request.url else { decisionHandler(.allow); return }
+            let allowedHost = URL(string: model.serverBase)?.host
+            if url.isFileURL || url.scheme == "about" || url.host == allowedHost || url.host == "crzx.space" {
+                decisionHandler(.allow)
+            } else {
+                UIApplication.shared.open(url)
+                decisionHandler(.cancel)
+            }
+        }
     }
 }

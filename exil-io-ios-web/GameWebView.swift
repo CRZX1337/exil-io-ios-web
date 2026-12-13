@@ -30,6 +30,7 @@ struct GameWebView: UIViewRepresentable {
             var settings = model.gameSettings
             settings["name"] = session.name
             settings["skin"] = String(session.skin)
+            settings["app"] = "1"
             if let data = try? JSONEncoder().encode(settings) {
                 let source = "window.exilOffline = " + String(decoding: data, as: UTF8.self) + ";"
                 config.userContentController.addUserScript(
@@ -117,6 +118,14 @@ struct GameWebView: UIViewRepresentable {
                 model.bridgeDeath(length: body["len"] as? Int ?? 0,
                                   kills: body["kills"] as? Int ?? 0,
                                   best: body["best"] as? Int ?? 0)
+            case "career":
+                model.bridgeCareer(body)
+            case "career-uuid":
+                if let uuid = body["uuid"] as? String { model.bridgeCareerUUID(uuid) }
+            case "career-settings":
+                if let settings = body["settings"] as? [String: Any] { model.bridgeCareerSettings(settings) }
+            case "haptic":
+                model.bridgeHaptic(body["kind"] as? String ?? "ui")
             case "full":
                 model.bridgeFull()
             case "gpu-fallback":

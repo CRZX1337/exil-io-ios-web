@@ -30,9 +30,15 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showAbout) { AboutView() }
-        .task { await model.refreshStatus() }
+        .task {
+            await model.refreshStatus()
+            await model.refreshCareer()
+        }
         .onAppear {
-            Task { await model.refreshStatus() }
+            Task {
+                await model.refreshStatus()
+                await model.refreshCareer()
+            }
             // simulator screenshots drive the sheets with launch arguments
             if ProcessInfo.processInfo.arguments.contains("-openSettings") { showSettings = true }
             if ProcessInfo.processInfo.arguments.contains("-openAbout") { showAbout = true }
@@ -204,11 +210,46 @@ struct HomeView: View {
         }
     }
 
+    private var careerLine: some View {
+        let c = model.career
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Lv \(c.level) · \(c.rank)")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+                if c.pending > 0 {
+                    Text(c.pending == 1 ? "1 run waiting" : "\(c.pending) runs waiting")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Palette.gold)
+                }
+                Spacer(minLength: 8)
+                Text(c.barText)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Palette.dim)
+                    .monospacedDigit()
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(Palette.ember)
+                        .frame(width: CGFloat(c.progress) * geo.size.width)
+                }
+            }
+            .frame(height: 3)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Career level \(c.level), \(c.rank), \(c.isMax ? "max level" : "\(c.xpInto) of \(c.xpToNext) experience to next level")")
+    }
+
     private var statsRow: some View {
-        HStack(spacing: 10) {
-            statTile(value: "\(model.bestLength)", label: "BEST LENGTH")
-            statTile(value: "\(model.bestKills)", label: "KILLS")
-            statTile(value: "\(model.games)", label: "RUNS")
+        VStack(spacing: 12) {
+            careerLine
+            HStack(spacing: 10) {
+                statTile(value: "\(model.bestLength)", label: "BEST LENGTH")
+                statTile(value: "\(model.bestKills)", label: "KILLS")
+                statTile(value: "\(model.games)", label: "RUNS")
+            }
         }
     }
 
