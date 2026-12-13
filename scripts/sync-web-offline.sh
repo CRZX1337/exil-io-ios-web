@@ -14,7 +14,7 @@ test "$bytes" -ge 195000 || {
   echo "offline.html is stale: $bytes bytes, expected at least 195000" >&2
   exit 1
 }
-for marker in 'id="tier"' 'id="tut"' 'id="snd"' 'id="daily"' 'id="overTitle"' 'id="share"'; do
+for marker in 'id="careerHud"' 'id="tut"' 'id="snd"' 'id="daily"' 'id="overTitle"' 'id="share"' 'window.CAREER_CONFIG'; do
   grep -q "$marker" "$SRC" || {
     echo "offline.html is stale: missing $marker" >&2
     exit 1

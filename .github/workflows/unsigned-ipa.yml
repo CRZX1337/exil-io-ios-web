@@ -81,9 +81,7 @@ jobs:
           test -f "$PAGE"
           PAGE_BYTES=$(wc -c < "$PAGE" | tr -d ' ')
           test "$PAGE_BYTES" -ge 195000
-          for marker in 'id="tier"' 'id="tut"' 'id="snd"' 'id="daily"' 'id="overTitle"' 'id="share"'; do
-            grep -q "$marker" "$PAGE"
-          done
+          bash scripts/sync-web-offline.sh "$PAGE" "$RUNNER_TEMP/offline-check.html"
           echo "offline game $PAGE_BYTES bytes with the current UI"
           codesign -dv "verify/Payload/exil-io-ios-web.app" 2>&1 | grep -qi "not signed" || \
             echo "note: signature state above (unsigned by design)"
