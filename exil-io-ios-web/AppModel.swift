@@ -179,7 +179,8 @@ final class AppModel: ObservableObject {
         smoothing = d.object(forKey: Keys.smoothing) as? Bool ?? true
         rimBoost = d.object(forKey: Keys.rimBoost) as? Bool ?? true
         controls = ControlsChoice(rawValue: d.string(forKey: Keys.controls) ?? "") ?? .drag
-        hapticsEnabled = d.object(forKey: Keys.haptics) == nil ? true : d.bool(forKey: Keys.haptics)
+        let haptics = d.object(forKey: Keys.haptics) == nil ? true : d.bool(forKey: Keys.haptics)
+        hapticsEnabled = haptics
         keepAwake = d.object(forKey: Keys.keepAwake) == nil ? true : d.bool(forKey: Keys.keepAwake)
         soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
         serverBase = d.string(forKey: Keys.base) ?? Self.defaultBase
@@ -193,9 +194,10 @@ final class AppModel: ObservableObject {
            let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             feedback.merge(saved) { _, new in new }
         }
-        feedback["haptics"] = hapticsEnabled
-        careerSettings = Self.feedbackJSON(feedback)
-        d.set(careerSettings, forKey: Keys.careerSettings)
+        feedback["haptics"] = haptics
+        let settingsJSON = Self.feedbackJSON(feedback)
+        careerSettings = settingsJSON
+        d.set(settingsJSON, forKey: Keys.careerSettings)
         bestLength = d.integer(forKey: Keys.best)
         bestKills = d.integer(forKey: Keys.bestKills)
         games = d.integer(forKey: Keys.games)
