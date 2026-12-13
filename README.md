@@ -24,8 +24,32 @@ The repo ships a GitHub Actions workflow that produces an unsigned arm64 IPA
 design: sign it with Sideloadly/AltStore (free Apple ID, 7-day certificate), TrollStore, or a paid
 developer certificate before installing.
 
-A second workflow (`Simulator screenshots`) builds for a simulator and captures the start screen,
-the settings sheet and a live arena run.
+Both workflows check out [CRZX1337/exil-io-web](https://github.com/CRZX1337/exil-io-web) and copy
+its built `offline.html` into the app before building. **Push the web repo first, then this repo.**
+The IPA and the simulator then contain the same game as the web build. `scripts/sync-web-offline.sh`
+fails before copying if the page is under 195,000 bytes or lacks the current controls, so a stale
+web main cannot silently ship the old game. The IPA gate checks the same size and markers inside
+the built app.
+
+A second workflow (`Simulator check`) builds for a simulator and captures the start screen,
+the settings sheet and a live arena run. It runs only when started manually. It also uses the
+refreshed offline page.
+
+## Testing without a Mac
+
+The IPA workflow is the build check: it compiles the app on a macOS runner. The `Simulator check`
+workflow is the runtime check; start it manually. It installs the app and captures the start screen,
+settings, online arena and offline game as a diagnostic artifact, not a release asset.
+
+Two Windows tools can run or show the result:
+
+- [vphone-windows](https://github.com/atomsprout/vphone-windows) boots a full virtual iPhone
+  (iOS 27) on an x86-64 Windows PC and can install an unencrypted IPA. It is early: the docs ask
+  for 16 GB RAM, a Vulkan GPU (NVIDIA is the tested case), a phone image made with WSL2, about
+  12 GB of firmware and roughly two hours. Check the project docs before you start.
+- [iphone-link](https://github.com/kelvindaniyar/iphone-link) mirrors and controls a physical
+  iPhone from Windows over USB or Wi-Fi. It needs a connected iPhone and an installed, signed app;
+  it does not replace the GitHub build.
 
 ## Settings
 
@@ -40,8 +64,8 @@ the settings sheet and a live arena run.
 (`exil-io-ios-web/offline.html`, the same game with the simulation compiled to WebAssembly) from
 the app itself: 60 computer snakes, no network, no server. The app pre-fills nickname and skin,
 starts the run, hides the links that only make sense in a browser, and still reports the end of a
-run back for haptics and the local best values. To refresh it, copy `offline.html` from
-[exil-io-web](https://github.com/CRZX1337/exil-io-web) (built by its `build.sh`) into the app folder.
+run back for haptics and the local best values. The repo includes a built copy for local Xcode
+builds; the GitHub workflows refresh it from the web repo's `offline.html` before every build.
 
 Settings apply on the next start. Online sessions use URL parameters. Offline sessions receive `window.exilOffline` at document start, before game initialization, without relying on file URL storage.
 

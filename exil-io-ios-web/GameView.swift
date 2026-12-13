@@ -6,6 +6,7 @@ struct GameView: View {
     @State private var showJoinTimeout = false
     @State private var adminTaps = 0
     @State private var showAdmin = false
+    @State private var showQuitConfirm = false
 
     var body: some View {
         ZStack {
@@ -19,7 +20,7 @@ struct GameView: View {
             VStack {
                 HStack {
                     Button {
-                        model.endGame()
+                        if model.gameReady { showQuitConfirm = true } else { model.endGame() }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
@@ -60,6 +61,12 @@ struct GameView: View {
                 Spacer()
             }
             .sheet(isPresented: $showAdmin) { AdminLoginView() }
+            .confirmationDialog("Leave the arena?", isPresented: $showQuitConfirm, titleVisibility: .visible) {
+                Button("Leave", role: .destructive) { model.endGame() }
+                Button("Keep playing", role: .cancel) {}
+            } message: {
+                Text("This run ends and your snake leaves the world. Your best values are saved.")
+            }
             .alert("Admin", isPresented: Binding(get: { model.adminNote != nil },
                                                  set: { if !$0 { model.adminNote = nil } })) {
                 Button("OK", role: .cancel) { model.adminNote = nil }

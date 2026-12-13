@@ -94,6 +94,7 @@ final class AppModel: ObservableObject {
         static let rimBoost = "exil.rimBoost"
         static let haptics = "exil.haptics"
         static let keepAwake = "exil.keepAwake"
+        static let sound = "exil.sound.app"
         static let base = "exil.serverBase"
         static let best = "exil.best.app"
         static let bestKills = "exil.bestKills.app"
@@ -113,6 +114,7 @@ final class AppModel: ObservableObject {
     @Published var controls: ControlsChoice { didSet { defaults.set(controls.rawValue, forKey: Keys.controls) } }
     @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) } }
     @Published var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: Keys.keepAwake) } }
+    @Published var soundEnabled: Bool { didSet { defaults.set(soundEnabled, forKey: Keys.sound) } }
     @Published var serverBase: String { didSet { defaults.set(serverBase, forKey: Keys.base); online = .unknown } }
 
     @Published private(set) var bestLength: Int
@@ -144,6 +146,7 @@ final class AppModel: ObservableObject {
         controls = ControlsChoice(rawValue: d.string(forKey: Keys.controls) ?? "") ?? .drag
         hapticsEnabled = d.object(forKey: Keys.haptics) == nil ? true : d.bool(forKey: Keys.haptics)
         keepAwake = d.object(forKey: Keys.keepAwake) == nil ? true : d.bool(forKey: Keys.keepAwake)
+        soundEnabled = d.object(forKey: Keys.sound) as? Bool ?? true
         serverBase = d.string(forKey: Keys.base) ?? Self.defaultBase
         bestLength = d.integer(forKey: Keys.best)
         bestKills = d.integer(forKey: Keys.bestKills)
@@ -217,7 +220,8 @@ final class AppModel: ObservableObject {
 
     var gameSettings: [String: String] {
         ["quality": quality.rawValue, "renderer": renderer.rawValue, "control": controls.rawValue,
-         "response": smoothing ? "smooth" : "direct", "rim": rimBoost ? "1" : "0"]
+         "response": smoothing ? "smooth" : "direct", "rim": rimBoost ? "1" : "0",
+         "sound": soundEnabled ? "1" : "0"]
     }
 
     func gameURL() -> URL? {

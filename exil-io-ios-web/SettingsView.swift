@@ -55,6 +55,16 @@ struct SettingsView: View {
 
                         Divider().overlay(Palette.line)
 
+                        Toggle(isOn: $model.soundEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Sound").font(.system(size: 15, weight: .semibold))
+                                Text("Eat, cut off and death sounds").font(.system(size: 12.5)).foregroundStyle(Palette.dim)
+                            }
+                        }
+                        .tint(Palette.pink)
+
+                        Divider().overlay(Palette.line)
+
                         Toggle(isOn: $model.keepAwake) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Keep the screen on").font(.system(size: 15, weight: .semibold))

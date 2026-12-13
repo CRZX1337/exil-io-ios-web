@@ -1,17 +1,25 @@
-name: Simulator screenshots
+name: Simulator check
 
 on:
   workflow_dispatch:
-  push:
-    branches: ["main"]
 
 jobs:
-  shots:
-    name: Build, install, capture
+  check:
+    name: Build, install, check
     runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Checkout the web game
+        uses: actions/checkout@v4
+        with:
+          repository: CRZX1337/exil-io-web
+          path: web
+          fetch-depth: 1
+
+      - name: Use the current offline game
+        run: bash scripts/sync-web-offline.sh web/offline.html exil-io-ios-web/offline.html
 
       - name: Select Xcode
         run: |
@@ -49,7 +57,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Install and capture
+      - name: Install and capture diagnostics
         run: |
           set -euo pipefail
           UDID="${{ steps.sim.outputs.udid }}"
@@ -83,9 +91,9 @@ jobs:
           ls -l shots
           sha256sum shots/*.png
 
-      - name: Upload screenshots
+      - name: Upload diagnostic captures
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-screenshots
+          name: simulator-check
           path: shots
           if-no-files-found: error
